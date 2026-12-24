@@ -1,0 +1,282 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Tax Strategist — поиск по налоговым кодексам</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --ink: #1d2733; --muted: #5c6b7a;
+    --accent: #1f6feb; --accent-soft: #e8f1fd; --border: #dde3ea;
+    --ok: #1a7f37; --danger: #c0392b; --danger-soft: #fdecea;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--border); padding: 20px 28px 12px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { margin: 0 0 14px; color: var(--muted); }
+  nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tab { border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 15px; }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .link { margin-left: auto; color: var(--accent); text-decoration: none; }
+  main { max-width: 880px; margin: 24px auto; padding: 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea, input[type=text], input[type=password] {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff;
+  }
+  textarea { resize: vertical; }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .row input { width: auto; }
+  input[type=number] { width: 70px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+  select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff; }
+  button { border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 9px 16px; cursor: pointer; font: inherit; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+  .status { margin-top: 10px; color: var(--muted); min-height: 1.3em; }
+  .status.error { color: var(--danger); }
+  .muted { color: var(--muted); }
+  .result { border-left: 4px solid var(--accent); }
+  .answer { border-left: 4px solid var(--ok); background: #f7fbf8; }
+  .badges { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .badge { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+  .badge.art { background: var(--accent-soft); color: var(--accent); }
+  .badge.jur { background: #f0f7ec; color: var(--ok); }
+  .badge.part { background: #f6f1e7; color: #8a6d1a; }
+  .score { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .rtitle { font-weight: 600; margin-bottom: 2px; }
+  .chapter { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+  blockquote { margin: 0; padding: 10px 14px; background: #fafbfc; border-radius: 8px; border: 1px solid var(--border); }
+  mark { background: #ffe08a; border-radius: 3px; padding: 0 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  footer { max-width: 880px; margin: 8px auto 32px; padding: 0 20px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Tax Strategist</h1>
+  <p class="sub">RAG-поиск по налоговым кодексам — НК РФ · НК Казахстана · НК Грузии — с точными цитатами</p>
+  <nav>
+    <button id="tabSearch" class="tab active">Поиск по кодексам</button>
+    <button id="tabHistory" class="tab">История (JWT)</button>
+    <a class="link" href="/docs" target="_blank">API-документация /docs ↗</a>
+  </nav>
+</header>
+
+<main>
+  <section id="searchPanel">
+    <div class="card">
+      <label for="q">Вопрос или налоговая ситуация</label>
+      <textarea id="q" rows="3" placeholder="Например: какие доходы не подлежат налогообложению?"></textarea>
+      <div class="row">
+        <label style="margin:0">Цитат:
+          <input id="topk" type="number" min="1" max="10" value="3">
+        </label>
+        <label style="margin:0">Юрисдикция:
+          <select id="jur">
+            <option value="">Все кодексы</option>
+            <option value="РФ">НК РФ</option>
+            <option value="РК">НК Казахстана</option>
+            <option value="Грузия">НК Грузии</option>
+          </select>
+        </label>
+        <button id="searchBtn" class="primary">Найти в кодексах</button>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section id="historyPanel" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Вход (JWT)</h2>
+      <div class="row">
+        <input id="login" type="text" placeholder="логин" value="" style="max-width:180px">
+        <input id="password" type="password" placeholder="пароль" style="max-width:220px">
+        <button id="loginBtn" class="primary">Войти</button>
+      </div>
+      <div class="hint">Учётные данные живут в .env (ADMIN_USERNAME / ADMIN_PASSWORD) и в Git не попадают.</div>
+      <div id="loginStatus" class="status"></div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">История запросов</h2>
+      <div class="row">
+        <input id="fq" type="text" placeholder="фильтр по тексту запроса" style="max-width:260px">
+        <label style="margin:0">limit <input id="limit" type="number" min="1" max="100" value="10"></label>
+        <label style="margin:0">offset <input id="offset" type="number" min="0" value="0"></label>
+        <button id="refreshBtn">Обновить</button>
+        <button id="clearBtn" class="danger">Очистить историю</button>
+      </div>
+      <div id="histStatus" class="status"></div>
+      <div id="histTableWrap"></div>
+    </div>
+  </section>
+</main>
+
+<footer>Сервис даёт справочную информацию и не является юридической консультацией.</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let token = null;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function highlight(text, query) {
+  let out = esc(text);
+  const words = String(query).toLowerCase().split(/\s+/).filter((w) => w.length >= 3);
+  for (const w of words) {
+    const safe = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp("(" + safe + ")", "gi"), "<mark>$1</mark>");
+  }
+  return out;
+}
+
+function setStatus(id, text, isError) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = "status" + (isError ? " error" : "");
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  if (!response.ok) {
+    let detail = response.status + " " + response.statusText;
+    try { const body = await response.json(); if (body.detail) detail = body.detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+async function doSearch() {
+  const query = $("q").value.trim();
+  const topK = parseInt($("topk").value, 10) || 3;
+  if (!query) { setStatus("status", "Введите запрос — например, «какие доходы не подлежат налогообложению?»", true); return; }
+  setStatus("status", "Ищу по 14 278 чанкам…");
+  try {
+    const data = await api("/forward", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, top_k: topK, jurisdiction: $("jur").value || null }),
+    });
+    renderCitations(data);
+    setStatus("status", "Найдено цитат: " + data.total_found + " · модель: " + data.model);
+  } catch (e) {
+    setStatus("status", "Ошибка: " + e.message, true);
+  }
+}
+
+function renderCitations(data) {
+  const box = $("results");
+  if (!data.citations.length) {
+    box.innerHTML = '<div class="card muted">По этим словам ничего не нашлось. Попробуйте переформулировать запрос.</div>';
+    return;
+  }
+  const answerHtml = data.answer
+    ? `<div class="card answer"><h2 style="margin:0 0 8px">Ответ ИИ (по найденным статьям)</h2><div>${esc(data.answer).replace(/\n/g, "<br>")}</div></div>`
+    : "";
+  box.innerHTML = answerHtml + data.citations.map((c) => `
+    <div class="card result">
+      <div class="badges">
+        <span class="badge art">${esc(c.article)}</span>
+        ${c.jurisdiction ? `<span class="badge jur">${esc(c.jurisdiction)}</span>` : ""}
+        ${c.part ? `<span class="badge part">${esc(c.part)}</span>` : ""}
+        <span class="score">релевантность ${Number(c.score).toFixed(1)}</span>
+      </div>
+      ${c.title ? `<div class="rtitle">${highlight(c.title, data.query)}</div>` : ""}
+      ${c.chapter ? `<div class="chapter">${esc(c.chapter)}</div>` : ""}
+      <blockquote>${highlight(c.quote, data.query)}</blockquote>
+      ${c.source_url ? `<div class="chapter" style="margin-top:6px"><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Источник: база знаний ФНС ↗</a></div>` : ""}
+    </div>`).join("");
+}
+
+async function doLogin() {
+  const username = $("login").value.trim();
+  const password = $("password").value;
+  setStatus("loginStatus", "Входим…");
+  try {
+    const data = await api("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    token = data.access_token;
+    setStatus("loginStatus", "Токен получен: " + data.username + ", действует " + (data.expires_in / 60) + " мин.");
+    loadHistory();
+  } catch (e) {
+    token = null;
+    setStatus("loginStatus", "Ошибка: " + e.message, true);
+  }
+}
+
+async function loadHistory() {
+  if (!token) { setStatus("histStatus", "Сначала войдите — история доступна только по JWT.", true); return; }
+  const q = $("fq").value.trim();
+  const limit = $("limit").value;
+  const offset = $("offset").value;
+  const params = new URLSearchParams({ limit, offset });
+  if (q) params.set("q", q);
+  setStatus("histStatus", "Загружаем…");
+  try {
+    const page = await api("/history?" + params.toString(), { headers: { Authorization: "Bearer " + token } });
+    renderHistory(page);
+    setStatus("histStatus", "Записей после фильтра: " + page.total);
+  } catch (e) {
+    setStatus("histStatus", "Ошибка: " + e.message, true);
+  }
+}
+
+function renderHistory(page) {
+  const wrap = $("histTableWrap");
+  if (!page.items.length) {
+    wrap.innerHTML = '<div class="muted">История пуста (или фильтр ничего не нашёл).</div>';
+    return;
+  }
+  wrap.innerHTML = `<table>
+    <thead><tr><th>id</th><th>Запрос</th><th>Цитат</th><th>Когда</th></tr></thead>
+    <tbody>${page.items.map((i) => `
+      <tr>
+        <td>${i.id}</td>
+        <td>${esc(i.query)}</td>
+        <td>${i.results_count}</td>
+        <td>${new Date(i.created_at).toLocaleString("ru-RU")}</td>
+      </tr>`).join("")}</tbody>
+  </table>`;
+}
+
+async function clearHistory() {
+  if (!token) { setStatus("histStatus", "Сначала войдите.", true); return; }
+  if (!confirm("Удалить всю историю запросов?")) return;
+  try {
+    const data = await api("/history", { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+    setStatus("histStatus", "Удалено записей: " + data.deleted);
+    $("histTableWrap").innerHTML = '<div class="muted">История очищена.</div>';
+  } catch (e) {
+    setStatus("histStatus", "Ошибка: " + e.message, true);
+  }
+}
+
+function switchTab(which) {
+  $("searchPanel").hidden = which !== "search";
+  $("historyPanel").hidden = which !== "history";
+  $("tabSearch").classList.toggle("active", which === "search");
+  $("tabHistory").classList.toggle("active", which === "history");
+}
+
+$("searchBtn").addEventListener("click", doSearch);
+$("q").addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "Enter") doSearch(); });
+$("loginBtn").addEventListener("click", doLogin);
+$("refreshBtn").addEventListener("click", loadHistory);
+$("clearBtn").addEventListener("click", clearHistory);
+$("tabSearch").addEventListener("click", () => switchTab("search"));
+$("tabHistory").addEventListener("click", () => switchTab("history"));
+</script>
+</body>
+</html>

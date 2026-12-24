@@ -1,0 +1,21 @@
+# Локальное окружение и секреты не попадают в контекст сборки
+.venv
+venv
+__pycache__
+*.py[cod]
+.env
+/data
+*.db
+*.sqlite3
+tests
+docs
+personal
+.git
+.gitignore
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.idea
+.vscode
+.tmp
+README.md
