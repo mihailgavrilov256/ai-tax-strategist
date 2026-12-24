@@ -1,6 +1,16 @@
-.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
 .env
-.DS_Store
-.ipynb_checkpoints/ 
+data/*.db
+*.sqlite3
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+.tmp/
+.py-tmp/
+# наша внутренняя папка: документация, демо-прогон, отладка, полные тесты
+personal/
